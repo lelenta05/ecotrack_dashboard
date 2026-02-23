@@ -1,0 +1,24 @@
+{
+  "name": "ecotrack-dataviz",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint"
+  },
+  "dependencies": {
+    "@nivo/heatmap": "^0.99.0",
+    "next": "16.1.6",
+    "pg": "^8.18.0",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "react-heatmap-grid": "^0.9.1",
+    "recharts": "^3.7.0"
+  },
+  "devDependencies": {
+    "eslint": "^10.0.1",
+    "eslint-config-next": "^0.2.4"
+  }
+}
