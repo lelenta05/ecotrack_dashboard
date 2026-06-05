@@ -1,37 +1,48 @@
-// import du client postgresql
-import { Pool } from "pg";
+import pool from "../api/lib/db";
+import {
+  DASHBOARD_END_DATE,
+  DASHBOARD_START_DATE,
+} from "../../lib/dashboardRange";
 
-
-//Creation d'un pool de connexion a la database 
-const pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
-});
+let cache = { data: null, ts: 0 };
+const CACHE_TTL = 5 * 60 * 1000;
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
     return res.status(405).json({ message: 'Méthode non autorisée' });
   }
 
-  try {
-    // requete a execute 
-    const query = 
-    `
-    SELECT DISTINCT dt.tournee_code AS nom,SUM(fm.volume_litre)/1000 AS volume_m3 ,SUM(distance_m)/1000 AS distance_km FROM analytics.fait_mesures fm 
-    INNER JOIN analytics.dim_tournees dt ON dt.tournee_sk= fm.tournee_sk
-    GROUP BY dt.tournee_code
-   ORDER BY dt.tournee_code;
-    ` ;
-    const result =  await pool.query(query);
-    // Conversion 
-    const rows = result.rows.map(row => ({
-      nom : row.nom,
-      volume: parseFloat(row.volume_m3) || 0,
-      distance: parseFloat(row.distance_km) || 0 ,
-    }));
-        res.status(200).json(rows);
-    } catch (error) {
-        console.error('Erreur DB:', error);
-        res.status(500).json({ error: 'Erreur serveur' });
-    }
-}
+  if (cache.data && Date.now() - cache.ts < CACHE_TTL) {
+    res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=300');
+    return res.status(200).json(cache.data);
+  }
 
+  try {
+    const result = await pool.query(`
+      SELECT
+        r.code_route AS nom,
+        ROUND((SUM(c.qauntite_kg) / 1000.0)::numeric, 2) AS volume,
+        ROUND((MAX(r.distance_m) / 1000.0)::numeric, 2) AS distance
+      FROM transactions.collections c
+      INNER JOIN transactions.routes r
+        ON r.id_route = c.id_route
+      WHERE c.collection_at::date >= $1::date
+        AND c.collection_at::date < $2::date
+      GROUP BY r.id_route, r.code_route
+      ORDER BY r.code_route;
+    `, [DASHBOARD_START_DATE, DASHBOARD_END_DATE]);
+
+    const rows = result.rows.map(row => ({
+      nom: row.nom,
+      volume: parseFloat(row.volume) || 0,
+      distance: parseFloat(row.distance) || 0,
+    }));
+
+    cache = { data: rows, ts: Date.now() };
+    res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=300');
+    res.status(200).json(rows);
+  } catch (error) {
+    console.error('Erreur API tournee:', error);
+    res.status(500).json({ error: 'Erreur serveur', details: error.message });
+  }
+}

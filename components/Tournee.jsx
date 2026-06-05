@@ -1,13 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import {
-  ScatterChart,
-  Scatter,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
+  ScatterChart, Scatter, XAxis, YAxis,
+  CartesianGrid, Tooltip, Legend, ResponsiveContainer,
 } from 'recharts';
 
 const CustomTooltip = ({ active, payload }) => {
@@ -22,14 +16,14 @@ const CustomTooltip = ({ active, payload }) => {
       boxShadow: '0 2px 8px rgba(0,0,0,0.15)'
     }}>
       <p style={{ margin: 0, fontWeight: 'bold' }}>{point.nom}</p>
-      <p style={{ margin: 0 }}>Volume : {point.volume.toFixed(2)} m³</p>
-      <p style={{ margin: 0 }}>Distance : {point.distance.toFixed(2)} km</p>
+      <p style={{ margin: 0 }}>Volume : {point.volume.toLocaleString()} m³</p>
+      <p style={{ margin: 0 }}>Distance : {point.distance.toLocaleString()} km</p>
     </div>
   );
 };
 
-const xTickFormatter = (value) => value.toFixed(2);
-const yTickFormatter = (value) => value.toFixed(2);
+const xTickFormatter = (value) => `${value.toLocaleString()} km`;
+const yTickFormatter = (value) => `${value.toLocaleString()} m³`;
 
 export default function Tournee() {
   const [rawData, setRawData] = useState(null);
@@ -43,7 +37,6 @@ export default function Tournee() {
       try {
         const response = await fetch('/api/tournee', {
           signal: controller.signal,
-          next: { revalidate: 300 },
         });
         if (!response.ok) throw new Error('Erreur réseau');
         const result = await response.json();
@@ -69,9 +62,9 @@ export default function Tournee() {
       background: 'linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%)',
       borderRadius: 8,
       display: 'flex', alignItems: 'center', justifyContent: 'center',
-      color: '#999', fontSize: 14
+      color: '#999', fontSize: 14,
     }}>
-      Chargement...
+      Chargement des tournées...
     </div>
   );
 
@@ -83,37 +76,38 @@ export default function Tournee() {
 
   if (data.length === 0) return (
     <div style={{ padding: '2rem', textAlign: 'center' }}>
-      Aucune donnée
+      Aucune donnée de tournée disponible
     </div>
   );
 
   return (
     <div style={{ width: '100%', height: 500 }}>
-      <ResponsiveContainer>
-        <ScatterChart margin={{ top: 20, right: 30, left: 20, bottom: 50 }}>
-          <CartesianGrid strokeDasharray="3 3" />
+      <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
+        <ScatterChart margin={{ top: 20, right: 30, left: 60, bottom: 60 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
           <XAxis
             type="number"
             dataKey="distance"
             name="Distance"
-            unit=" km"
             tickFormatter={xTickFormatter}
-            label={{ value: 'Distance (km)', position: 'bottom', offset: 0 }}
+            label={{ value: 'Distance (km)', position: 'bottom', offset: 10 }}
+            tick={{ fontSize: 11 }}
           />
           <YAxis
             type="number"
             dataKey="volume"
             name="Volume"
-            unit=" m³"
             tickFormatter={yTickFormatter}
-            label={{ value: 'Volume (m³)', angle: -90, position: 'insideLeft' }}
+            label={{ value: 'Volume (m³)', angle: -90, position: 'insideLeft', offset: -10 }}
+            tick={{ fontSize: 11 }}
           />
           <Tooltip content={<CustomTooltip />} />
-          <Legend />
+          <Legend verticalAlign="top" height={36} />
           <Scatter
-            name="Tournées"
+            name="Tournées : Volume (m³) vs Distance (km)"
             data={data}
             fill="#8884d8"
+            opacity={0.8}
             isAnimationActive={false}
           />
         </ScatterChart>

@@ -27,10 +27,7 @@ export default function RepartitionDonut() {
 
     const fetchData = async () => {
       try {
-        const response = await fetch('/api/repartition-type', {
-          signal: controller.signal,
-          next: { revalidate: 300 },
-        });
+        const response = await fetch(`/api/repartition-type`, { signal: controller.signal });
         if (!response.ok) throw new Error('Erreur réseau');
         const result = await response.json();
         if (!Array.isArray(result)) throw new Error('Les données ne sont pas un tableau');
@@ -50,16 +47,13 @@ export default function RepartitionDonut() {
   const { data, total } = useMemo(() => {
     if (!rawData) return { data: [], total: 0 };
 
-    const totalSum = rawData.reduce((acc, item) => acc + (parseFloat(item.volume_m3) || 0), 0);
+    const totalSum = rawData.reduce((acc, item) => acc + (item.volume_m3 || 0), 0);
 
-    const data = rawData.map(item => {
-      const val = parseFloat(item.volume_m3) || 0;
-      return {
-        name: item.name,
-        valeur: val,
-        percent: totalSum > 0 ? ((val / totalSum) * 100).toFixed(1) : 0,
-      };
-    });
+    const data = rawData.map(item => ({
+      name: item.name,
+      valeur: item.volume_m3,
+      percent: totalSum > 0 ? ((item.volume_m3 / totalSum) * 100).toFixed(1) : 0,
+    }));
 
     return { data, total: totalSum };
   }, [rawData]);
@@ -90,7 +84,7 @@ export default function RepartitionDonut() {
 
   return (
     <div style={{ width: '100%', height: 500, position: 'relative' }}>
-      <ResponsiveContainer>
+      <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
         <PieChart>
           <Pie
             data={data}

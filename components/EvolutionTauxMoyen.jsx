@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   LineChart,
   Line,
@@ -37,9 +37,8 @@ export default function EvolutionTauxMoyen() {
 
     const fetchData = async () => {
       try {
-        const response = await fetch('/api/evolution-taux_moyen', {
+        const response = await fetch(`/api/evolution-taux_moyen`, {
           signal: controller.signal,
-          next: { revalidate: 300 },
         });
         if (!response.ok) throw new Error(`Erreur HTTP ${response.status}`);
         const result = await response.json();
@@ -58,7 +57,7 @@ export default function EvolutionTauxMoyen() {
 
   const data = useMemo(() => {
     if (!rawData) return [];
-    return rawData.filter(item => item.date !== '2024-12-31');
+    return rawData; // Suppression du filtre inutile
   }, [rawData]);
 
   if (loading) return (
@@ -87,7 +86,7 @@ export default function EvolutionTauxMoyen() {
 
   return (
     <div style={{ width: '100%', height: 500 }}>
-      <ResponsiveContainer>
+      <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
         <LineChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 70 }}>
           <CartesianGrid strokeDasharray="3 3" />
           <XAxis
@@ -108,7 +107,7 @@ export default function EvolutionTauxMoyen() {
             strokeWidth={2}
             dot={{ r: 3 }}
             activeDot={{ r: 5 }}
-            name="Taux moyen de remplissage des conteneurs (%) par mois (janvier)"
+            name="Taux moyen de remplissage des conteneurs (%)"
             isAnimationActive={false}
           />
         </LineChart>

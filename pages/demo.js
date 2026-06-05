@@ -1,5 +1,5 @@
 // Import des composants React
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 // Import des composants Recharts nécessaires
 import {
   BarChart, Bar, LineChart, Line, PieChart, Pie, Cell,
@@ -35,9 +35,30 @@ const emissionsData = [
 // Couleurs pour le camembert
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#AA00FF'];
 
+const subscribeToClient = () => () => {};
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
+
+function useIsClient() {
+  return useSyncExternalStore(subscribeToClient, getClientSnapshot, getServerSnapshot);
+}
+
+function ChartFrame({ mounted, children, style }) {
+  return (
+    <div style={{ height: 300, ...style }}>
+      {mounted ? (
+        <ResponsiveContainer width="100%" height="100%">
+          {children}
+        </ResponsiveContainer>
+      ) : null}
+    </div>
+  );
+}
+
 export default function Demo() {
   // État pour éventuellement changer de type de graphique (pour montrer la réactivité)
   const [chartType, setChartType] = useState('bar');
+  const mounted = useIsClient();
 
   return (
     <div style={{ padding: '2rem', fontFamily: 'Arial, sans-serif' }}>
@@ -47,8 +68,7 @@ export default function Demo() {
       {/* SECTION 1 : Graphique à barres simple */}
       <section style={{ marginTop: '3rem' }}>
         <h2>1. Graphique à barres simple</h2>
-        <div style={{ height: 300 }}>
-          <ResponsiveContainer width="100%" height="100%">
+        <ChartFrame mounted={mounted}>
             <BarChart data={ventesData}>
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis dataKey="mois" />
@@ -57,16 +77,14 @@ export default function Demo() {
               <Legend />
               <Bar dataKey="ventes" fill="#8884d8" />
             </BarChart>
-          </ResponsiveContainer>
-        </div>
+        </ChartFrame>
         <p><strong>Données :</strong> ventes mensuelles (exemple fictif).</p>
       </section>
 
       {/* SECTION 2 : Graphique à barres groupées (deux séries) */}
       <section style={{ marginTop: '3rem' }}>
         <h2>2. Graphique à barres groupées (ventes et bénéfices)</h2>
-        <div style={{ height: 300 }}>
-          <ResponsiveContainer width="100%" height="100%">
+        <ChartFrame mounted={mounted}>
             <BarChart data={ventesData}>
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis dataKey="mois" />
@@ -76,15 +94,13 @@ export default function Demo() {
               <Bar dataKey="ventes" fill="#8884d8" />
               <Bar dataKey="bénéfices" fill="#82ca9d" />
             </BarChart>
-          </ResponsiveContainer>
-        </div>
+        </ChartFrame>
       </section>
 
       {/* SECTION 3 : Graphique en lignes */}
       <section style={{ marginTop: '3rem' }}>
         <h2>3. Graphique en lignes (évolution)</h2>
-        <div style={{ height: 300 }}>
-          <ResponsiveContainer width="100%" height="100%">
+        <ChartFrame mounted={mounted}>
             <LineChart data={ventesData}>
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis dataKey="mois" />
@@ -94,15 +110,13 @@ export default function Demo() {
               <Line type="monotone" dataKey="ventes" stroke="#8884d8" activeDot={{ r: 8 }} />
               <Line type="monotone" dataKey="bénéfices" stroke="#82ca9d" />
             </LineChart>
-          </ResponsiveContainer>
-        </div>
+        </ChartFrame>
       </section>
 
       {/* SECTION 4 : Camembert (PieChart) */}
       <section style={{ marginTop: '3rem' }}>
         <h2>4. Camembert (répartition)</h2>
-        <div style={{ height: 300 }}>
-          <ResponsiveContainer width="100%" height="100%">
+        <ChartFrame mounted={mounted}>
             <PieChart>
               <Pie
                 data={populationData}
@@ -120,16 +134,14 @@ export default function Demo() {
               </Pie>
               <Tooltip />
             </PieChart>
-          </ResponsiveContainer>
-        </div>
+        </ChartFrame>
         <p>Population (en millions) - données fictives.</p>
       </section>
 
       {/* SECTION 5 : Graphique à barres pour données d'émissions (thématique EcoTrack) */}
       <section style={{ marginTop: '3rem' }}>
         <h2>5. Exemple thématique : émissions carbone par catégorie</h2>
-        <div style={{ height: 300 }}>
-          <ResponsiveContainer width="100%" height="100%">
+        <ChartFrame mounted={mounted}>
             <BarChart data={emissionsData}>
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis dataKey="categorie" />
@@ -138,8 +150,7 @@ export default function Demo() {
               <Legend />
               <Bar dataKey="emissions" fill="#FF8042" />
             </BarChart>
-          </ResponsiveContainer>
-        </div>
+        </ChartFrame>
         <p>Ce graphique ressemble à ce que vous pourriez avoir avec vos vraies données.</p>
       </section>
 
@@ -150,8 +161,7 @@ export default function Demo() {
           <button onClick={() => setChartType('bar')}>Barres</button>
           <button onClick={() => setChartType('line')}>Lignes</button>
         </div>
-        <div style={{ height: 300, marginTop: '1rem' }}>
-          <ResponsiveContainer width="100%" height="100%">
+        <ChartFrame mounted={mounted} style={{ marginTop: '1rem' }}>
             {chartType === 'bar' ? (
               <BarChart data={ventesData}>
                 <CartesianGrid strokeDasharray="3 3" />
@@ -171,8 +181,7 @@ export default function Demo() {
                 <Line type="monotone" dataKey="ventes" stroke="#8884d8" />
               </LineChart>
             )}
-          </ResponsiveContainer>
-        </div>
+        </ChartFrame>
         <p>Cliquez sur les boutons pour basculer entre barres et lignes.</p>
       </section>
     </div>
