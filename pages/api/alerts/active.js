@@ -16,18 +16,18 @@ export default async function handler(req, res) {
   try {
     const result = await pool.query(`
       SELECT
-        container_sk,
-        container_code,
-        code_zone,
-        zone_name,
-        code_type_dechet,
-        longitude,
-        latitude,
-        fill_level_pct,
-        is_overflow,
-        battery_pct,
-        temperature,
-        timestamp_mesure,
+        f.container_sk,
+        d.container_code,
+        d.code_zone,
+        z.name AS zone_name,
+        d.code_type_dechet,
+        ST_X(d.location::geometry) AS longitude,
+        ST_Y(d.location::geometry) AS latitude,
+        f.fill_level_pct,
+        f.is_overflow,
+        f.battery_pct,
+        f.temperature,
+        f.timestamp_mesure,
         CASE
           WHEN is_overflow THEN 'debordement'
           WHEN fill_level_pct > 90 THEN 'urgent'
@@ -35,17 +35,21 @@ export default async function handler(req, res) {
           WHEN fill_level_pct BETWEEN 60 AND 80 THEN 'attention'
           ELSE NULL
         END AS niveau_alerte
-      FROM analytics.mv_latest_containers
-      WHERE is_overflow = true
-         OR fill_level_pct > 60
+      FROM analytics.mv_latest_containers f
+      JOIN analytics.dim_containers d
+        ON d.container_sk::text = f.container_sk::text
+      LEFT JOIN analytics.dim_zones z
+        ON z.zone_code = d.code_zone
+      WHERE d.is_current = true
+        AND (f.is_overflow = true OR f.fill_level_pct > 60)
       ORDER BY
         CASE
-          WHEN is_overflow THEN 1
-          WHEN fill_level_pct > 90 THEN 2
-          WHEN fill_level_pct > 80 THEN 3
+          WHEN f.is_overflow THEN 1
+          WHEN f.fill_level_pct > 90 THEN 2
+          WHEN f.fill_level_pct > 80 THEN 3
           ELSE 4
         END,
-        fill_level_pct DESC;
+        f.fill_level_pct DESC;
     `);
 
     const rows = result.rows;

@@ -65,7 +65,11 @@ export default function RGPDDashboard() {
 
   useEffect(() => {
     fetch("/api/rgpd/stats")
-      .then((r) => r.json())
+      .then(async (r) => {
+        const json = await r.json();
+        if (!r.ok) throw new Error(json.detail || json.error || `Erreur ${r.status}`);
+        return json;
+      })
       .then((json) => { setData(json); setLoading(false); })
       .catch((err) => { setError(err.message); setLoading(false); });
   }, []);
@@ -99,8 +103,9 @@ export default function RGPDDashboard() {
   if (!data) return null;
 
   // Calcul score conformité global
-  const droitsImpl = data.droits_rgpd.filter((d) => d.statut === "implémenté").length;
-  const droitsTotal = data.droits_rgpd.length;
+  const droitsRGPD = Array.isArray(data.droits_rgpd) ? data.droits_rgpd : [];
+  const droitsImpl = droitsRGPD.filter((d) => d.statut === "implémenté").length;
+  const droitsTotal = droitsRGPD.length;
   const scoreConformite = Math.round((droitsImpl / droitsTotal) * 100);
 
   const agent = data.agent || { total: 0, actifs: 0, inactifs: 0 };
@@ -234,7 +239,7 @@ export default function RGPDDashboard() {
       {/* ── Section 2 : Droits utilisateurs ────────────────────────────── */}
       <Section title="Droits des personnes concernées (Art.RGPD)">
         <div style={{ display: "grid", gap: "10px" }}>
-          {data.droits_rgpd.map((droit, i) => {
+          {droitsRGPD.map((droit, i) => {
             const cfg = STATUT_CONFIG[droit.statut] || STATUT_CONFIG.planifié;
             return (
               <div key={i} style={{

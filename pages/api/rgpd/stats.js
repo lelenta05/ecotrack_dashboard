@@ -25,18 +25,18 @@ export default async function handler(req, res) {
       pool.query(`
         SELECT
           COUNT(*) AS total_agent,
-          COUNT(*) FILTER (WHERE is_active = true) AS agent_actifs,
-          COUNT(*) FILTER (WHERE is_active = false) AS agent_inactifs
+          COUNT(*) FILTER (WHERE is_active = 'true') AS agent_actifs,
+          COUNT(*) FILTER (WHERE is_active = 'false') AS agent_inactifs
         FROM transactions.users
       `),
       // Signalements
       pool.query(`
         SELECT
           COUNT(*) AS total_signalements,
-          COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '30 days') AS signalements_30j,
-          COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '90 days') AS signalements_90j,
-          MIN(created_at) AS plus_ancien,
-          MAX(created_at) AS plus_recent
+          COUNT(*) FILTER (WHERE NULLIF(created_at, '')::timestamp >= NOW() - INTERVAL '30 days') AS signalements_30j,
+          COUNT(*) FILTER (WHERE NULLIF(created_at, '')::timestamp >= NOW() - INTERVAL '90 days') AS signalements_90j,
+          MIN(NULLIF(created_at, '')::timestamp) AS plus_ancien,
+          MAX(NULLIF(created_at, '')::timestamp) AS plus_recent
         FROM transactions.signalements
       `),
       // Mesures IoT

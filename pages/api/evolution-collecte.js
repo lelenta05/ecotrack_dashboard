@@ -23,7 +23,7 @@ export default async function handler(req, res) {
       SELECT
         TO_CHAR(DATE_TRUNC('month', c.collection_at::date), 'YYYY-MM-DD') AS mois,
         COALESCE(ct.name, 'Non défini') AS type_dechet,
-        ROUND((SUM(c.qauntite_kg) / 1000.0)::numeric, 2) AS volume_m3
+        ROUND((SUM(NULLIF(c.qauntite_kg, '')::numeric) / 1000.0)::numeric, 2) AS volume_m3
       FROM transactions.collections c
       INNER JOIN transactions.containers cn
         ON cn.id_container = c.id_container

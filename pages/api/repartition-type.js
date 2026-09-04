@@ -21,7 +21,7 @@ export default async function handler(req, res) {
     const result = await pool.query(`
       SELECT
         COALESCE(ct.name, 'Non défini') AS name,
-        ROUND((SUM(c.qauntite_kg) / 1000.0)::numeric, 2) AS volume_m3
+        ROUND((SUM(NULLIF(c.qauntite_kg, '')::numeric) / 1000.0)::numeric, 2) AS volume_m3
       FROM transactions.collections c
       LEFT JOIN transactions.containers cn
         ON cn.id_container = c.id_container

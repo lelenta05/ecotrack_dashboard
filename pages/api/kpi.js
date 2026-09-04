@@ -28,8 +28,8 @@ export default async function handler(req, res) {
       ),
       tournee_data AS (
         SELECT
-          COALESCE(SUM(r.distance_m), 0)::numeric / 1000 AS total_distance_km,
-          COALESCE(SUM((r.distance_m / 1000.0) * v.emission_co2_km), 0)::numeric AS total_co2_kg
+          COALESCE(SUM(r.distance_m::numeric), 0)::numeric / 1000 AS total_distance_km,
+          COALESCE(SUM((r.distance_m::numeric / 1000.0) * v.emission_co2_km::numeric), 0)::numeric AS total_co2_kg
         FROM selected_routes sr
         INNER JOIN transactions.routes r
           ON r.id_route = sr.id_route

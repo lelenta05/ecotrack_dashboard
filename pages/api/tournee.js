@@ -21,8 +21,8 @@ export default async function handler(req, res) {
     const result = await pool.query(`
       SELECT
         r.code_route AS nom,
-        ROUND((SUM(c.qauntite_kg) / 1000.0)::numeric, 2) AS volume,
-        ROUND((MAX(r.distance_m) / 1000.0)::numeric, 2) AS distance
+        ROUND((SUM(NULLIF(c.qauntite_kg, '')::numeric) / 1000.0)::numeric, 2) AS volume,
+        ROUND((MAX(r.distance_m::numeric) / 1000.0)::numeric, 2) AS distance
       FROM transactions.collections c
       INNER JOIN transactions.routes r
         ON r.id_route = c.id_route

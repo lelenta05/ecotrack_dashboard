@@ -6,13 +6,13 @@ const INITIAL_FORM = {
   container_sk: "",
   date_prediction: new Date().toISOString().split('T')[0],
   hour: 9,
-  day_of_week: 1,
-  day_of_month: 4,
-  is_weekend: 0,
-  is_peak_hour: 1,
-  fill_rate_1h_ago: 45.0,
-  fill_rate_24h_ago: 40.0,
-  fill_rate_7d_ago: 38.0,
+  // Champs techniques (seront remplis automatiquement)
+  hour_sin: 0, hour_cos: 1, dow_sin: 0, dow_cos: 1,
+  is_weekend: 0, is_peak_hour: 0,
+  fill_rate_1h_ago: 50, fill_rate_3h_ago: 50, fill_rate_6h_ago: 50,
+  fill_rate_12h_ago: 50, fill_rate_24h_ago: 50, fill_rate_7d_ago: 50,
+  pente_1h: 0, pente_3h: 0, pente_6h: 0,
+  rolling_mean_3h: 50, rolling_mean_6h: 50, rolling_mean_12h: 50,
 };
 
 const CLASSE_CONFIG = {
@@ -21,35 +21,6 @@ const CLASSE_CONFIG = {
   plein:   { color: "#dc2626", bg: "#fef2f2", border: "#fecaca", icon: "▲", label: "Plein"  },
 };
 
-const Field = ({ label, name, value, onChange, step = 1, min, max }) => (
-  <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-    <label style={{ fontSize: "11px", fontWeight: 700, color: "#64748b", textTransform: "uppercase" }}>
-      {label}
-    </label>
-    <input
-      type="number"
-      name={name}
-      value={value}
-      step={step}
-      min={min}
-      max={max}
-      onChange={onChange}
-      style={{
-        padding: "8px 12px",
-        border: "1px solid #e2e8f0",
-        borderRadius: "8px",
-        fontSize: "13px",
-        fontWeight: 600,
-        color: "#1e293b",
-        background: "#f8fafc",
-        outline: "none",
-        width: "100%",
-        boxSizing: "border-box",
-      }}
-    />
-  </div>
-);
-
 export default function MLDashboardModal({ isOpen, onClose }) {
   const [form, setForm] = useState(INITIAL_FORM);
   const [results, setResults] = useState(null);
@@ -57,20 +28,17 @@ export default function MLDashboardModal({ isOpen, onClose }) {
   const [error, setError] = useState(null);
   const [containers, setContainers] = useState([]);
   const [loadingContainers, setLoadingContainers] = useState(false);
+  const [fetchingFeatures, setFetchingFeatures] = useState(false);
 
-  // Charger la liste des conteneurs à l'ouverture du modal
+  // Charger la liste des conteneurs à l'ouverture
   useEffect(() => {
     if (isOpen) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setLoadingContainers(true);
       fetch(`${API_BASE}/containers`)
-        .then(res => {
-          if (!res.ok) throw new Error("Erreur chargement conteneurs");
-          return res.json();
-        })
+        .then(res => res.json())
         .then(data => {
           setContainers(data);
-          if (data.length > 0 && !form.container_sk) {
+          if (data.length > 0) {
             setForm(prev => ({ ...prev, container_sk: data[0].container_sk }));
           }
         })
@@ -79,20 +47,37 @@ export default function MLDashboardModal({ isOpen, onClose }) {
     }
   }, [isOpen]);
 
+  // Remplir automatiquement les features
+  const fillFeatures = async () => {
+    if (!form.container_sk) {
+      setError("Veuillez d'abord sélectionner un conteneur.");
+      return;
+    }
+    setFetchingFeatures(true);
+    setError(null);
+    try {
+      const res = await fetch(
+        `${API_BASE}/container_features/${form.container_sk}?target_date=${form.date_prediction}&hour=${form.hour}`
+      );
+      if (!res.ok) throw new Error("Impossible de récupérer les données historiques");
+      const data = await res.json();
+      setForm(prev => ({ ...prev, ...data }));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setFetchingFeatures(false);
+    }
+  };
+
   const handleChange = (e) => {
     const { name, value } = e.target;
     setForm(prev => ({ ...prev, [name]: parseFloat(value) }));
-  };
-
-  const handleSelectContainer = (e) => {
-    setForm(prev => ({ ...prev, container_sk: parseInt(e.target.value) }));
   };
 
   const handlePredict = async () => {
     setLoading(true);
     setError(null);
     setResults(null);
-
     try {
       const response = await fetch(`${API_BASE}/predict_and_store`, {
         method: "POST",
@@ -114,27 +99,26 @@ export default function MLDashboardModal({ isOpen, onClose }) {
   return (
     <div style={{
       position: "fixed", top: 0, left: 0, right: 0, bottom: 0,
-      backgroundColor: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center",
-      zIndex: 1000,
+      backgroundColor: "rgba(0,0,0,0.5)", display: "flex",
+      alignItems: "center", justifyContent: "center", zIndex: 1000,
     }}>
       <div style={{
-        maxWidth: "850px", width: "90%", maxHeight: "90vh", overflowY: "auto",
+        maxWidth: "600px", width: "90%", maxHeight: "90vh", overflowY: "auto",
         background: "#f8fafc", borderRadius: "24px", padding: "24px",
-        boxShadow: "0 20px 35px -10px rgba(0,0,0,0.3)",
       }}>
-        {/* En‑tête */}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
+        {/* En-tête */}
+        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "16px" }}>
           <h2 style={{ margin: 0, fontSize: "20px", fontWeight: 800, color: "#1e293b" }}>
-            Dashboard ML - Prédiction de remplissage
+            Dashboard ML - Prédiction
           </h2>
           <button onClick={onClose} style={{
             background: "none", border: "none", fontSize: "24px", cursor: "pointer", color: "#64748b"
           }}>✕</button>
         </div>
 
-        {/* Formulaire */}
+        {/* Formulaire simplifié */}
         <div style={{ background: "white", borderRadius: "16px", padding: "20px", marginBottom: "20px" }}>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "20px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "16px" }}>
             <div>
               <label style={{ fontSize: "11px", fontWeight: 700, color: "#64748b", display: "block", marginBottom: "4px" }}>
                 Conteneur
@@ -144,62 +128,75 @@ export default function MLDashboardModal({ isOpen, onClose }) {
               ) : (
                 <select
                   value={form.container_sk}
-                  onChange={handleSelectContainer}
+                  onChange={(e) => setForm({ ...form, container_sk: parseInt(e.target.value) })}
                   style={{
                     width: "100%", padding: "8px 12px", borderRadius: "8px",
-                    border: "1px solid #e2e8f0", background: "#f8fafc", fontSize: "13px", fontWeight: 500
+                    border: "1px solid #e2e8f0", background: "#f8fafc",
                   }}
                 >
                   {containers.map(c => (
-                    <option key={c.container_sk} value={c.container_sk}>
-                      {c.container_sk}
-                    </option>
+                    <option key={c.container_sk} value={c.container_sk}>{c.container_sk}</option>
                   ))}
                 </select>
               )}
             </div>
             <div>
               <label style={{ fontSize: "11px", fontWeight: 700, color: "#64748b", display: "block", marginBottom: "4px" }}>
-                Date de la prédiction
+                Date
               </label>
               <input
                 type="date"
-                name="date_prediction"
                 value={form.date_prediction}
                 onChange={(e) => setForm({ ...form, date_prediction: e.target.value })}
-                style={{
-                  width: "100%", padding: "8px 12px", borderRadius: "8px",
-                  border: "1px solid #e2e8f0", background: "#f8fafc"
-                }}
+                style={{ width: "100%", padding: "8px 12px", borderRadius: "8px", border: "1px solid #e2e8f0" }}
+              />
+            </div>
+            <div>
+              <label style={{ fontSize: "11px", fontWeight: 700, color: "#64748b", display: "block", marginBottom: "4px" }}>
+                Heure (0-23)
+              </label>
+              <input
+                type="number"
+                name="hour"
+                value={form.hour}
+                onChange={handleChange}
+                min={0}
+                max={23}
+                style={{ width: "100%", padding: "8px 12px", borderRadius: "8px", border: "1px solid #e2e8f0" }}
               />
             </div>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "12px", marginBottom: "20px" }}>
-            <Field label="Heure (0-23)" name="hour" value={form.hour} onChange={handleChange} min={0} max={23} />
-            <Field label="Jour semaine (0-6)" name="day_of_week" value={form.day_of_week} onChange={handleChange} min={0} max={6} />
-            <Field label="Jour du mois" name="day_of_month" value={form.day_of_month} onChange={handleChange} min={1} max={31} />
-            <Field label="Weekend (0/1)" name="is_weekend" value={form.is_weekend} onChange={handleChange} min={0} max={1} />
-            <Field label="Heure pointe (0/1)" name="is_peak_hour" value={form.is_peak_hour} onChange={handleChange} min={0} max={1} />
-            <Field label="Remplissage -1h (%)" name="fill_rate_1h_ago" value={form.fill_rate_1h_ago} onChange={handleChange} step={0.1} min={0} max={100} />
-            <Field label="Remplissage -24h (%)" name="fill_rate_24h_ago" value={form.fill_rate_24h_ago} onChange={handleChange} step={0.1} min={0} max={100} />
-            <Field label="Remplissage -7j (%)" name="fill_rate_7d_ago" value={form.fill_rate_7d_ago} onChange={handleChange} step={0.1} min={0} max={100} />
-          </div>
+          <button
+            onClick={fillFeatures}
+            disabled={fetchingFeatures || !form.container_sk}
+            style={{
+              width: "100%", padding: "10px",
+              background: fetchingFeatures ? "#94a3b8" : "#3b82f6",
+              color: "white", border: "none", borderRadius: "8px",
+              fontWeight: 600, marginBottom: "10px",
+              cursor: fetchingFeatures ? "not-allowed" : "pointer",
+            }}
+          >
+            {fetchingFeatures ? "Récupération en cours..." : " Remplir avec les données réelles"}
+          </button>
 
           <button
             onClick={handlePredict}
             disabled={loading || !form.container_sk}
             style={{
               width: "100%", padding: "12px",
-              background: loading || !form.container_sk ? "#94a3b8" : "#16a34a",
+              background: loading ? "#94a3b8" : "#16a34a",
               color: "white", border: "none", borderRadius: "10px",
-              fontSize: "14px", fontWeight: 700, cursor: loading || !form.container_sk ? "not-allowed" : "pointer",
+              fontWeight: 700,
+              cursor: loading ? "not-allowed" : "pointer",
             }}
           >
-            {loading ? "Prédiction en cours..." : "Lancer la prédiction "}
+            {loading ? "Prédiction en cours..." : " Lancer la prédiction"}
           </button>
         </div>
 
+        {/* Erreur */}
         {error && (
           <div style={{
             padding: "12px", background: "#fef2f2", border: "1px solid #fecaca",
@@ -209,6 +206,7 @@ export default function MLDashboardModal({ isOpen, onClose }) {
           </div>
         )}
 
+        {/* Résultat */}
         {results && (
           <div style={{ background: "white", borderRadius: "16px", padding: "20px" }}>
             <h3 style={{ margin: "0 0 12px", fontSize: "16px" }}>
